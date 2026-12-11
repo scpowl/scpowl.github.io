@@ -95,7 +95,23 @@ def light_record(photo: dict) -> dict:
         "image_url": photo.get("largeUrl"),
         "page_url": photo.get("flickrPageUrl"),
         "attribution_text": attribution_text(photo),
+        **video_fields(photo),
     }
+
+
+def video_fields(photo: dict) -> dict:
+    """動画作品にDrive直接ダウンロードURLとYouTube URLを付ける。"""
+    out = {}
+    drive_url = photo.get("driveUrl") or ""
+    m = re.search(r"/file/d/([\w-]+)", drive_url)
+    if m:
+        out["video_url"] = (
+            f"https://drive.usercontent.google.com/download?id={m.group(1)}"
+            "&export=download&confirm=t"
+        )
+    if photo.get("youtubeUrl"):
+        out["youtube_url"] = photo["youtubeUrl"]
+    return out
 
 
 def write_json(path: Path, obj) -> int:
