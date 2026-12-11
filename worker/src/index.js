@@ -2,6 +2,8 @@
 // 検索 REST API + OpenAPI + リモート MCP (Streamable HTTP) を 1 つの Worker で公開する。
 // データ源は GitHub Pages の静的 JSON（api/search-index.json / api/catalog.json）。
 
+import { PHOTOS, CATALOG } from "./data.js";
+
 // ===== 設定欄 =====
 const SITE_URL = "https://scpowl.github.io";
 const SEARCH_INDEX_URL = `${SITE_URL}/api/search-index.json`;
@@ -44,44 +46,17 @@ function checkRateLimit(ip) {
   return 0;
 }
 
-let cache = { fetchedAt: 0, index: null, catalog: null };
-let inflight = null; // singleflight: 同時再取得を1本に束ねる
+let cache = { index: PHOTOS, catalog: CATALOG };
 
 async function loadData() {
-  const now = Date.now();
-  if (cache.index && now - cache.fetchedAt < CACHE_TTL_MS) {
-    return cache;
-  }
-  if (inflight) return inflight;
-  inflight = (async () => {
-    try {
-      const [indexRes, catalogRes] = await Promise.all([
-        fetch(SEARCH_INDEX_URL),
-        fetch(CATALOG_URL),
-      ]);
-      if (!indexRes.ok) throw new Error(`search-index fetch failed: ${indexRes.status}`);
-      if (!catalogRes.ok) throw new Error(`catalog fetch failed: ${catalogRes.status}`);
-      const indexJson = await indexRes.json();
-      const catalog = await catalogRes.json();
-      const photos = Array.isArray(indexJson) ? indexJson : indexJson.photos || [];
-      if (!Array.isArray(photos) || photos.length < 100) {
-        throw new Error(`search-index looks broken: ${photos.length} photos`);
-      }
-      cache = { fetchedAt: Date.now(), index: photos, catalog };
-      return cache;
-    } catch (e) {
-      if (cache.index) return cache; // stale-while-error: 古いキャッシュで延命
-      throw e;
-    } finally {
-      inflight = null;
-    }
-  })();
-  return inflight;
+  // データは Worker に同梱済み（data.js）。外部 fetch しないため
+  // コールドスタートでも CPU 枠を圧迫しない。
+  return cache;
 }
 
 // テスト用: キャッシュを差し替える
 export function _setCacheForTest(photos, catalog) {
-  cache = { fetchedAt: Date.now(), index: photos, catalog };
+  cache = { index: photos, catalog };
 }
 
 function clampLimit(raw) {
