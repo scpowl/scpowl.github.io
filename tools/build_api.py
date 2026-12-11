@@ -80,11 +80,23 @@ def sanitize_text(text: str, limit: int = 500) -> str:
     return re.sub(r"\s+", " ", text).strip()[:limit]
 
 
+def normalize_date_taken(raw) -> str | None:
+    """dateTaken を YYYY-MM-DD へ正規化する。解釈できなければ None。"""
+    m = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})", str(raw or ""))
+    if not m:
+        return None
+    y, mo, d = (int(x) for x in m.groups())
+    if not (1 <= mo <= 12 and 1 <= d <= 31):
+        return None
+    return f"{y:04d}-{mo:02d}-{d:02d}"
+
+
 def light_record(photo: dict) -> dict:
     """検索・引用に必要な最小フィールドだけに絞ったレコード。"""
     owner = photo.get("owner") or ""
     return {
         "id": photo.get("id"),
+        "date_taken": normalize_date_taken(photo.get("dateTaken")),
         "title": sanitize_text(photo.get("title") or "", 200),
         "description": sanitize_text(photo.get("description") or ""),
         "author": AUTHOR_NAMES.get(owner, owner),
@@ -144,7 +156,10 @@ This site provides machine-readable routes for AI agents. Recommended order: 1. 
 Base URL: {WORKER_BASE_URL}
 
 - Search photos: GET {WORKER_BASE_URL}/api/search?q=<keyword>&genre=<GENRE_ID>&license=<CC_BY|CC0>&limit=<1-100, default 20>
-  - `q` matches title, description and tags (Japanese keywords work as-is; space-separated terms are ANDed).
+  - `q` matches title, description and tags (Japanese keywords work as-is; space-separated terms are ANDed, max 8 terms). Prefix a term with `-` to exclude it (e.g. `q=階段 -駅`), or use `exclude=<terms>` (space-separated, max 8).
+  - `author=<display name>` filters by author (exact match, e.g. `author=苦労 猫`).
+  - `year_from=<YYYY>` / `year_to=<YYYY>` filter by the year the photo was taken (inclusive).
+  - `sort=<random|date_desc|date_asc>` orders results (default: archive order). With `sort=random`, pass `seed=<any string>` to keep pagination stable across requests.
 - List genres: GET {WORKER_BASE_URL}/api/genres
 - Get one photo: GET {WORKER_BASE_URL}/api/photos/{{id}}
 - OpenAPI 3.1 spec: GET {WORKER_BASE_URL}/openapi.json
@@ -152,7 +167,7 @@ Base URL: {WORKER_BASE_URL}
 ## Remote MCP server
 
 - Endpoint (Streamable HTTP, no authentication): POST {WORKER_BASE_URL}/mcp
-- Tools: `list_genres`, `search_photos` (q, genre, license, limit), `get_photo` (id)
+- Tools: `list_genres`, `search_photos` (q, exclude, genre, license, author, year_from, year_to, sort, seed, limit, offset), `get_photo` (id)
 
 ## Static data files
 
