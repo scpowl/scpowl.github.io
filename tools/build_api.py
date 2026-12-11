@@ -96,7 +96,7 @@ def build_llms_txt(catalog: dict) -> str:
 > {SITE_DESCRIPTION}
 > Total: {catalog['total_photos']} photos. All photos are CC BY 4.0 or CC0.
 
-This site provides machine-readable routes for AI agents. Prefer the search API / MCP server below over scraping HTML pages or downloading the full dataset.
+This site provides machine-readable routes for AI agents. Recommended order: 1. Remote MCP server, 2. Search API, 3. Static JSON (full sync only). Do not download search-index.json (about 2.7MB) for ordinary searches — use /api/search instead. Metadata is mostly Japanese, so search with Japanese keywords. When presenting a photo with requires_attribution=true, always include its attribution_text and page_url verbatim.
 
 ## Search API (recommended)
 
