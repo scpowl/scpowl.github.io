@@ -45,23 +45,38 @@ function checkRateLimit(ip) {
 }
 
 let cache = { fetchedAt: 0, index: null, catalog: null };
+let inflight = null; // singleflight: 同時再取得を1本に束ねる
 
 async function loadData() {
   const now = Date.now();
   if (cache.index && now - cache.fetchedAt < CACHE_TTL_MS) {
     return cache;
   }
-  const [indexRes, catalogRes] = await Promise.all([
-    fetch(SEARCH_INDEX_URL),
-    fetch(CATALOG_URL),
-  ]);
-  if (!indexRes.ok) throw new Error(`search-index fetch failed: ${indexRes.status}`);
-  if (!catalogRes.ok) throw new Error(`catalog fetch failed: ${catalogRes.status}`);
-  const indexJson = await indexRes.json();
-  const catalog = await catalogRes.json();
-  const photos = Array.isArray(indexJson) ? indexJson : indexJson.photos || [];
-  cache = { fetchedAt: now, index: photos, catalog };
-  return cache;
+  if (inflight) return inflight;
+  inflight = (async () => {
+    try {
+      const [indexRes, catalogRes] = await Promise.all([
+        fetch(SEARCH_INDEX_URL),
+        fetch(CATALOG_URL),
+      ]);
+      if (!indexRes.ok) throw new Error(`search-index fetch failed: ${indexRes.status}`);
+      if (!catalogRes.ok) throw new Error(`catalog fetch failed: ${catalogRes.status}`);
+      const indexJson = await indexRes.json();
+      const catalog = await catalogRes.json();
+      const photos = Array.isArray(indexJson) ? indexJson : indexJson.photos || [];
+      if (!Array.isArray(photos) || photos.length < 100) {
+        throw new Error(`search-index looks broken: ${photos.length} photos`);
+      }
+      cache = { fetchedAt: Date.now(), index: photos, catalog };
+      return cache;
+    } catch (e) {
+      if (cache.index) return cache; // stale-while-error: 古いキャッシュで延命
+      throw e;
+    } finally {
+      inflight = null;
+    }
+  })();
+  return inflight;
 }
 
 // テスト用: キャッシュを差し替える
@@ -75,11 +90,23 @@ function clampLimit(raw) {
   return Math.min(n, MAX_LIMIT);
 }
 
-export function searchPhotos(photos, { q = "", genre = "", license = "", limit = DEFAULT_LIMIT } = {}) {
-  const terms = String(q || "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((t) => t.toLowerCase());
+const LICENSE_URLS = {
+  CC_BY: "https://creativecommons.org/licenses/by/4.0/",
+  CC0: "https://creativecommons.org/publicdomain/zero/1.0/",
+};
+
+function withAttribution(p) {
+  return {
+    ...p,
+    requires_attribution: p.license === "CC_BY",
+    license_url: LICENSE_URLS[p.license] || null,
+  };
+}
+
+export function searchPhotos(photos, { q = "", genre = "", license = "", limit = DEFAULT_LIMIT, offset = 0 } = {}) {
+  const terms = [...new Set(
+    String(q || "").slice(0, 200).split(/\s+/).filter(Boolean).map((t) => t.toLowerCase()),
+  )].slice(0, 8);
   const lim = clampLimit(limit);
   const matched = [];
   for (const p of photos) {
@@ -93,7 +120,20 @@ export function searchPhotos(photos, { q = "", genre = "", license = "", limit =
     }
     matched.push(p);
   }
-  return { total: matched.length, count: Math.min(matched.length, lim), limit: lim, results: matched.slice(0, lim) };
+  const off = Math.max(0, Math.min(Number.parseInt(offset, 10) || 0, 10000));
+  const page = matched.slice(off, off + lim).map(withAttribution);
+  const out = {
+    total: matched.length,
+    count: page.length,
+    limit: lim,
+    offset: off,
+    has_more: off + page.length < matched.length,
+    results: page,
+  };
+  if (matched.length === 0) {
+    out.hint = "No matches. Metadata is mostly Japanese — try Japanese keywords, fewer terms, or check genre IDs via list_genres.";
+  }
+  return out;
 }
 
 const CORS_HEADERS = {
@@ -219,13 +259,15 @@ function openApiSpec(origin) {
 const MCP_TOOLS = [
   {
     name: "list_genres",
-    description: "List photo genres with IDs, labels and photo counts.",
+    annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+    description: "List photo genres with IDs, labels and photo counts. Call this first to get valid genre IDs.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
     name: "search_photos",
+    annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
     description:
-      "Search CC BY / CC0 photos of everyday Japan. q matches title, description and tags (Japanese keywords work as-is; space-separated terms are ANDed). Each result includes attribution_text — copy it verbatim as the credit line when using a photo (required for CC BY, recommended for CC0).",
+      "Search CC BY / CC0 photos of everyday Japan. Metadata is mostly Japanese, so use Japanese keywords (e.g. 階段, 駅, 商店街); English keywords usually match nothing. q matches title, description and tags (space-separated terms are ANDed, max 8 terms). Check valid genre IDs with list_genres first. Each result includes attribution_text — when presenting a photo with requires_attribution=true, always include attribution_text and page_url verbatim.",
     inputSchema: {
       type: "object",
       properties: {
@@ -233,12 +275,14 @@ const MCP_TOOLS = [
         genre: { type: "string", description: "Genre ID from list_genres" },
         license: { type: "string", enum: ["CC_BY", "CC0"] },
         limit: { type: "integer", minimum: 1, maximum: MAX_LIMIT, default: DEFAULT_LIMIT },
+        offset: { type: "integer", minimum: 0, default: 0, description: "Pagination offset; use with has_more" },
       },
       additionalProperties: false,
     },
   },
   {
     name: "get_photo",
+    annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
     description: "Get one photo by its ID, including attribution_text.",
     inputSchema: {
       type: "object",
@@ -263,7 +307,7 @@ async function callTool(name, args) {
   if (name === "get_photo") {
     const photo = index.find((p) => String(p.id) === String(args?.id));
     if (!photo) throw new Error(`photo not found: ${args?.id}`);
-    return photo;
+    return withAttribution(photo);
   }
   throw new Error(`unknown tool: ${name}`);
 }
@@ -320,13 +364,33 @@ async function handleMcp(request) {
       405,
     );
   }
+  // ブラウザ踏み台対策: Origin がある場合は自サイトのみ許可。
+  // CLI / サーバー側MCPクライアントは通常 Origin を送らない。
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== SITE_URL) {
+    return jsonResponse({ error: "forbidden", message: "Origin not allowed" }, 403);
+  }
+  const contentType = request.headers.get("Content-Type") || "";
+  if (!contentType.includes("application/json")) {
+    return jsonResponse({ error: "unsupported_media_type", message: "Content-Type must be application/json" }, 415);
+  }
+  const text = await request.text();
+  if (text.length > 32_768) {
+    return jsonResponse({ error: "payload_too_large", message: "Request body exceeds 32KB" }, 413);
+  }
   let body;
   try {
-    body = await request.json();
+    body = JSON.parse(text);
   } catch {
     return jsonResponse({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } }, 400);
   }
   const messages = Array.isArray(body) ? body : [body];
+  if (messages.length > 5) {
+    return jsonResponse(
+      { jsonrpc: "2.0", id: null, error: { code: -32600, message: "batch limit exceeded (max 5)" } },
+      400,
+    );
+  }
   const responses = [];
   for (const msg of messages) {
     const res = await handleMcpMessage(msg);
@@ -393,6 +457,7 @@ export async function handleRequest(request) {
           genre: url.searchParams.get("genre") || "",
           license: url.searchParams.get("license") || "",
           limit: url.searchParams.get("limit") || DEFAULT_LIMIT,
+          offset: url.searchParams.get("offset") || 0,
         }),
       );
     }
@@ -410,7 +475,7 @@ export async function handleRequest(request) {
       const { index } = await loadData();
       const photo = index.find((p) => String(p.id) === decodeURIComponent(photoMatch[1]));
       if (!photo) return jsonResponse({ error: "not_found", message: `photo not found: ${photoMatch[1]}` }, 404);
-      return jsonResponse(photo);
+      return jsonResponse(withAttribution(photo));
     }
 
     return jsonResponse({ error: "not_found", message: `no such route: ${path}` }, 404);
