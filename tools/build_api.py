@@ -39,9 +39,18 @@ LICENSES = {
         "attribution_required": False,
     },
 }
+# Flickr NSID → 表示名（2026-12-11 に各プロフィールページで確認）。
+# 未登録のNSIDはそのままNSID表記になる。
+AUTHOR_NAMES = {
+    "194811472@N04": "O T",
+    "199972864@N06": "袋の猫",
+    "201306292@N07": "All Cat",
+    "201427948@N07": "苦労 猫",
+}
 # ===== 設定欄ここまで =====
 
 import json
+import re
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -60,15 +69,25 @@ def attribution_text(photo: dict) -> str:
     if photo.get("license") == "CC0":
         return f"{title} (CC0) {page_url}".strip()
     owner = photo.get("owner") or ""
-    return f"{title} by {owner} (CC BY) {page_url}".strip()
+    author = AUTHOR_NAMES.get(owner, owner)
+    return f"{title} by {author} (CC BY) {page_url}".strip()
+
+
+def sanitize_text(text: str, limit: int = 500) -> str:
+    """外部由来テキストからHTMLタグ・制御文字を除去し、長さを制限する。"""
+    text = re.sub(r"<[^>]*>", " ", text or "")
+    text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", text)
+    return re.sub(r"\s+", " ", text).strip()[:limit]
 
 
 def light_record(photo: dict) -> dict:
     """検索・引用に必要な最小フィールドだけに絞ったレコード。"""
+    owner = photo.get("owner") or ""
     return {
         "id": photo.get("id"),
-        "title": photo.get("title"),
-        "description": photo.get("description") or "",
+        "title": sanitize_text(photo.get("title") or "", 200),
+        "description": sanitize_text(photo.get("description") or ""),
+        "author": AUTHOR_NAMES.get(owner, owner),
         "tags": photo.get("tags") or [],
         "genres": photo.get("genres") or ([photo["genre"]] if photo.get("genre") else []),
         "license": photo.get("license"),
