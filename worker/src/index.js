@@ -10,7 +10,39 @@ const CACHE_TTL_MS = 60 * 60 * 1000; // 1 時間
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
 const SERVER_INFO = { name: "jcca-archive-api", version: "1.0.0" };
+// IPごとのレート制限（荒らし対策）。isolate単位のメモリ内カウントのため
+// 厳密な全体集計ではないが、単一IPからの大量アクセスは十分に抑えられる。
+const RATE_LIMIT_PER_MINUTE = 60;
+const RATE_LIMIT_PER_HOUR = 600;
 // ===== 設定欄ここまで =====
+
+const rateBuckets = new Map(); // ip -> { minuteStart, minuteCount, hourStart, hourCount }
+
+function checkRateLimit(ip) {
+  const now = Date.now();
+  let b = rateBuckets.get(ip);
+  if (!b) {
+    b = { minuteStart: now, minuteCount: 0, hourStart: now, hourCount: 0 };
+    rateBuckets.set(ip, b);
+  }
+  if (now - b.minuteStart >= 60_000) { b.minuteStart = now; b.minuteCount = 0; }
+  if (now - b.hourStart >= 3_600_000) { b.hourStart = now; b.hourCount = 0; }
+  b.minuteCount += 1;
+  b.hourCount += 1;
+  if (b.minuteCount > RATE_LIMIT_PER_MINUTE) {
+    return Math.ceil((b.minuteStart + 60_000 - now) / 1000);
+  }
+  if (b.hourCount > RATE_LIMIT_PER_HOUR) {
+    return Math.ceil((b.hourStart + 3_600_000 - now) / 1000);
+  }
+  // 古いエントリの掃除（メモリ肥大防止）
+  if (rateBuckets.size > 10_000) {
+    for (const [k, v] of rateBuckets) {
+      if (now - v.hourStart >= 3_600_000) rateBuckets.delete(k);
+    }
+  }
+  return 0;
+}
 
 let cache = { fetchedAt: 0, index: null, catalog: null };
 
@@ -313,6 +345,18 @@ export async function handleRequest(request) {
 
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const retryAfter = checkRateLimit(ip);
+  if (retryAfter > 0) {
+    return new Response(
+      JSON.stringify({ error: "rate_limited", message: "Too many requests. Please retry later.", retry_after_seconds: retryAfter }),
+      {
+        status: 429,
+        headers: { "Content-Type": "application/json; charset=utf-8", "Retry-After": String(retryAfter), ...CORS_HEADERS },
+      },
+    );
   }
 
   try {
