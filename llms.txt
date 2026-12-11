@@ -7,17 +7,17 @@ This site provides machine-readable routes for AI agents. Prefer the search API 
 
 ## Search API (recommended)
 
-Base URL: https://jcca-archive-api.YOUR-ACCOUNT-SUBDOMAIN.workers.dev
+Base URL: https://jcca-archive-api.scpsyoukai.workers.dev
 
-- Search photos: GET https://jcca-archive-api.YOUR-ACCOUNT-SUBDOMAIN.workers.dev/api/search?q=<keyword>&genre=<GENRE_ID>&license=<CC_BY|CC0>&limit=<1-100, default 20>
+- Search photos: GET https://jcca-archive-api.scpsyoukai.workers.dev/api/search?q=<keyword>&genre=<GENRE_ID>&license=<CC_BY|CC0>&limit=<1-100, default 20>
   - `q` matches title, description and tags (Japanese keywords work as-is; space-separated terms are ANDed).
-- List genres: GET https://jcca-archive-api.YOUR-ACCOUNT-SUBDOMAIN.workers.dev/api/genres
-- Get one photo: GET https://jcca-archive-api.YOUR-ACCOUNT-SUBDOMAIN.workers.dev/api/photos/{id}
-- OpenAPI 3.1 spec: GET https://jcca-archive-api.YOUR-ACCOUNT-SUBDOMAIN.workers.dev/openapi.json
+- List genres: GET https://jcca-archive-api.scpsyoukai.workers.dev/api/genres
+- Get one photo: GET https://jcca-archive-api.scpsyoukai.workers.dev/api/photos/{id}
+- OpenAPI 3.1 spec: GET https://jcca-archive-api.scpsyoukai.workers.dev/openapi.json
 
 ## Remote MCP server
 
-- Endpoint (Streamable HTTP, no authentication): POST https://jcca-archive-api.YOUR-ACCOUNT-SUBDOMAIN.workers.dev/mcp
+- Endpoint (Streamable HTTP, no authentication): POST https://jcca-archive-api.scpsyoukai.workers.dev/mcp
 - Tools: `list_genres`, `search_photos` (q, genre, license, limit), `get_photo` (id)
 
 ## Static data files
