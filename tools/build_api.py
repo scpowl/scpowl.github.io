@@ -25,7 +25,7 @@ SITE_DESCRIPTION = (
 
 # Cloudflare Worker（検索 REST API + リモート MCP）のベース URL。
 # TODO(親): デプロイ後に実 URL（https://jcca-archive-api.<account-subdomain>.workers.dev）へ差し替える。
-WORKER_BASE_URL = "https://jcca-archive-api.YOUR-ACCOUNT-SUBDOMAIN.workers.dev"
+WORKER_BASE_URL = "https://jcca-archive-api.scpsyoukai.workers.dev"
 
 LICENSES = {
     "CC_BY": {
