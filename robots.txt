@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+
+# AI agents: machine-readable routes for this archive
+# llms.txt: https://scpowl.github.io/llms.txt
+# Search API: https://jcca-archive-api.scpsyoukai.workers.dev/api/search?q=<keyword>
+# Remote MCP server: POST https://jcca-archive-api.scpsyoukai.workers.dev/mcp
