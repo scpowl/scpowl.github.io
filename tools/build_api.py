@@ -111,6 +111,12 @@ def video_fields(photo: dict) -> dict:
         )
     if photo.get("youtubeUrl"):
         out["youtube_url"] = photo["youtubeUrl"]
+    genres = photo.get("genres") or ([photo["genre"]] if photo.get("genre") else [])
+    if "VIDEOS" in genres and "video_url" not in out:
+        out["video_note"] = (
+            "No direct download available for this video. "
+            "Open the Flickr page (page_url) and save the video manually from there."
+        )
     return out
 
 
