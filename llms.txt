@@ -10,7 +10,10 @@ This site provides machine-readable routes for AI agents. Recommended order: 1. 
 Base URL: https://jcca-archive-api.scpsyoukai.workers.dev
 
 - Search photos: GET https://jcca-archive-api.scpsyoukai.workers.dev/api/search?q=<keyword>&genre=<GENRE_ID>&license=<CC_BY|CC0>&limit=<1-100, default 20>
-  - `q` matches title, description and tags (Japanese keywords work as-is; space-separated terms are ANDed).
+  - `q` matches title, description and tags (Japanese keywords work as-is; space-separated terms are ANDed, max 8 terms). Prefix a term with `-` to exclude it (e.g. `q=階段 -駅`), or use `exclude=<terms>` (space-separated, max 8).
+  - `author=<display name>` filters by author (exact match, e.g. `author=苦労 猫`).
+  - `year_from=<YYYY>` / `year_to=<YYYY>` filter by the year the photo was taken (inclusive).
+  - `sort=<random|date_desc|date_asc>` orders results (default: archive order). With `sort=random`, pass `seed=<any string>` to keep pagination stable across requests.
 - List genres: GET https://jcca-archive-api.scpsyoukai.workers.dev/api/genres
 - Get one photo: GET https://jcca-archive-api.scpsyoukai.workers.dev/api/photos/{id}
 - OpenAPI 3.1 spec: GET https://jcca-archive-api.scpsyoukai.workers.dev/openapi.json
@@ -18,7 +21,7 @@ Base URL: https://jcca-archive-api.scpsyoukai.workers.dev
 ## Remote MCP server
 
 - Endpoint (Streamable HTTP, no authentication): POST https://jcca-archive-api.scpsyoukai.workers.dev/mcp
-- Tools: `list_genres`, `search_photos` (q, genre, license, limit), `get_photo` (id)
+- Tools: `list_genres`, `search_photos` (q, exclude, genre, license, author, year_from, year_to, sort, seed, limit, offset), `get_photo` (id)
 
 ## Static data files
 
