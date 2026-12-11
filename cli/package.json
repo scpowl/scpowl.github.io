@@ -1,0 +1,1 @@
+{"bin":{"jcca":"./index.js"},"description":"CLI for searching the Japanese Creative Commons Archive (CC BY / CC0 photos)","engines":{"node":">=18"},"license":"MIT","name":"jcca-archive-cli","type":"module","version":"1.0.0"}
