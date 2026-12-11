@@ -2015,32 +2015,22 @@
         <p> </p>
         <p>※動画ファイルはFlickrの規約上無料で保存することができないため、一部動画はFlickrではなくGoogle Driveからダウンロードする形式を取っています。</p>
         <p>過半数の動画は現在データの原本が失われているため、サムネイルのみダウンロード可能となっております。あらかじめご了承ください。</p>
-        <p>※AIエージェント向けに、リモートMCPサーバーと検索API、llms.txtを用意しています。以下のようなプロンプトをAIに送ってください:</p>
-        <div class="prompt-copy-box" id="promptCopyBox" role="button" tabindex="0" aria-label="プロンプトをコピー" style="border:1px solid currentColor;border-radius:8px;padding:12px 14px;margin:8px 0 4px;cursor:pointer;word-break:break-all;">
-          <span id="promptCopyText">https://scpowl.github.io/llms.txt を読んで、このアーカイブから「階段」の写真を5枚探してください。image_urlから画像をダウンロードして保存し、attribution_textをcredits.txtに記録してください</span>
-          <span id="promptCopyHint" style="display:block;margin-top:8px;font-size:0.85em;opacity:0.7;">タップしてコピー</span>
+        <p>※AIエージェント向けに、リモートMCPサーバーと検索API、llms.txtを用意しています。アクセス回数の上限はIPごとに1分あたり60回、1時間あたり600回です。以下のようなプロンプトをAIに送ってください:</p>
+        <div class="modal-license-copy-box">
+          <textarea class="license-copy-preview" id="promptCopyPreview" rows="4" readonly>https://scpowl.github.io/llms.txt を読んで、このアーカイブから「階段」の写真を5枚探してください。image_urlから画像をダウンロードして保存し、attribution_textをcredits.txtに記録してください</textarea>
+          <button type="button" class="btn-copy-license" id="copyPromptBtn">プロンプトをコピーする</button>
         </div>
         <script>
-          (function () {
-            var box = document.getElementById('promptCopyBox');
-            if (!box) return;
-            function copyPrompt() {
-              var text = document.getElementById('promptCopyText').textContent.trim();
-              var hint = document.getElementById('promptCopyHint');
-              function done() { hint.textContent = 'コピーしました'; setTimeout(function () { hint.textContent = 'タップしてコピー'; }, 2000); }
-              if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(text).then(done).catch(function () { fallback(); });
-              } else { fallback(); }
-              function fallback() {
-                var ta = document.createElement('textarea');
-                ta.value = text; document.body.appendChild(ta); ta.select();
-                try { document.execCommand('copy'); done(); } catch (e) {}
-                document.body.removeChild(ta);
-              }
+          document.getElementById("copyPromptBtn").onclick = async () => {
+            const btn = document.getElementById("copyPromptBtn");
+            try {
+              await copyTextToClipboard(document.getElementById("promptCopyPreview").value);
+              btn.textContent = "コピーしました";
+              setTimeout(() => { btn.textContent = "プロンプトをコピーする"; }, 2000);
+            } catch (e) {
+              document.getElementById("promptCopyPreview").select();
             }
-            box.addEventListener('click', copyPrompt);
-            box.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); copyPrompt(); } });
-          })();
+          };
         </script>
         <div class="about-social-links" aria-label="公式アカウントリンク">
           <a
