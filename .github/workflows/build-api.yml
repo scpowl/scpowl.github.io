@@ -1,0 +1,43 @@
+name: Build AI API files
+
+# photos_2.json か生成スクリプトが変わったときだけ起動する。
+# 生成物（api/, llms.txt）だけの push では再起動しないため無限ループにならない。
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "photos_2.json"
+      - "tools/build_api.py"
+      - ".github/workflows/build-api.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-api
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate API files
+        run: python3 tools/build_api.py
+
+      - name: Commit generated files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add api llms.txt
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Regenerate AI API files [skip ci]"
+            git push
+          fi
