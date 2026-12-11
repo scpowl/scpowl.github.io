@@ -4,7 +4,7 @@
 
 // TODO(親): デプロイ後に実 URL（https://jcca-archive-api.<account-subdomain>.workers.dev）へ差し替える。
 // 環境変数 JCCA_API_BASE でも上書きできる。
-const DEFAULT_API_BASE = "https://jcca-archive-api.YOUR-ACCOUNT-SUBDOMAIN.workers.dev";
+const DEFAULT_API_BASE = "https://jcca-archive-api.scpsyoukai.workers.dev";
 const API_BASE = (process.env.JCCA_API_BASE || DEFAULT_API_BASE).replace(/\/$/, "");
 
 const HELP = `jcca — Japanese Creative Commons Archive CLI
