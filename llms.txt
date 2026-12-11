@@ -1,0 +1,68 @@
+# Japanese Creative Commons Archive
+
+> 日本の日常風景を中心とした写真アーカイブ。全写真が CC BY または CC0 で公開されており、クレジット表記（CC0 は推奨）のもと自由に利用できる。
+> Total: 3275 photos. All photos are CC BY 4.0 or CC0.
+
+This site provides machine-readable routes for AI agents. Prefer the search API / MCP server below over scraping HTML pages or downloading the full dataset.
+
+## Search API (recommended)
+
+Base URL: https://jcca-archive-api.YOUR-ACCOUNT-SUBDOMAIN.workers.dev
+
+- Search photos: GET https://jcca-archive-api.YOUR-ACCOUNT-SUBDOMAIN.workers.dev/api/search?q=<keyword>&genre=<GENRE_ID>&license=<CC_BY|CC0>&limit=<1-100, default 20>
+  - `q` matches title, description and tags (Japanese keywords work as-is; space-separated terms are ANDed).
+- List genres: GET https://jcca-archive-api.YOUR-ACCOUNT-SUBDOMAIN.workers.dev/api/genres
+- Get one photo: GET https://jcca-archive-api.YOUR-ACCOUNT-SUBDOMAIN.workers.dev/api/photos/{id}
+- OpenAPI 3.1 spec: GET https://jcca-archive-api.YOUR-ACCOUNT-SUBDOMAIN.workers.dev/openapi.json
+
+## Remote MCP server
+
+- Endpoint (Streamable HTTP, no authentication): POST https://jcca-archive-api.YOUR-ACCOUNT-SUBDOMAIN.workers.dev/mcp
+- Tools: `list_genres`, `search_photos` (q, genre, license, limit), `get_photo` (id)
+
+## Static data files
+
+- Catalog (genres, counts, licenses, endpoints): https://scpowl.github.io/api/catalog.json
+- Lightweight search index (all photos, minimal fields): https://scpowl.github.io/api/search-index.json
+- Per-genre photo lists: https://scpowl.github.io/api/genres/{GENRE_ID}.json
+
+## Genres
+
+- 階段 (STAIRS): 502 photos — https://scpowl.github.io/api/genres/STAIRS.json
+- 屋内通路 (INDOOR_PASSAGES): 666 photos — https://scpowl.github.io/api/genres/INDOOR_PASSAGES.json
+- 屋外通路 (OUTDOOR_PASSAGES): 723 photos — https://scpowl.github.io/api/genres/OUTDOOR_PASSAGES.json
+- 扉 (DOORS): 357 photos — https://scpowl.github.io/api/genres/DOORS.json
+- 一軒家 (DETACHED_HOUSES): 252 photos — https://scpowl.github.io/api/genres/DETACHED_HOUSES.json
+- 集合住宅 (APARTMENTS): 320 photos — https://scpowl.github.io/api/genres/APARTMENTS.json
+- 建築物 (ARCHITECTURE): 1545 photos — https://scpowl.github.io/api/genres/ARCHITECTURE.json
+- 街並み・路地 (STREET): 981 photos — https://scpowl.github.io/api/genres/STREET.json
+- 商店街・店舗 (SHOPS): 509 photos — https://scpowl.github.io/api/genres/SHOPS.json
+- 駅/鉄道 (STATIONS_RAILWAYS): 224 photos — https://scpowl.github.io/api/genres/STATIONS_RAILWAYS.json
+- 歩道橋 (PEDESTRIAN_BRIDGES): 50 photos — https://scpowl.github.io/api/genres/PEDESTRIAN_BRIDGES.json
+- 駐車/駐輪場 (PARKING): 145 photos — https://scpowl.github.io/api/genres/PARKING.json
+- 道路 (ROADS): 346 photos — https://scpowl.github.io/api/genres/ROADS.json
+- 交通・インフラ (TRANSPORT_INFRA): 72 photos — https://scpowl.github.io/api/genres/TRANSPORT_INFRA.json
+- 看板/張り紙 (SIGNS_NOTICES): 469 photos — https://scpowl.github.io/api/genres/SIGNS_NOTICES.json
+- 室外機 (OUTDOOR_UNITS): 107 photos — https://scpowl.github.io/api/genres/OUTDOOR_UNITS.json
+- 産業・設備 (EQUIPMENT): 538 photos — https://scpowl.github.io/api/genres/EQUIPMENT.json
+- 廃墟・工事 (RUINS_CONSTRUCTION): 426 photos — https://scpowl.github.io/api/genres/RUINS_CONSTRUCTION.json
+- 寺社・史跡 (SHRINES_HERITAGE): 160 photos — https://scpowl.github.io/api/genres/SHRINES_HERITAGE.json
+- 風景・自然・生き物 (NATURE): 992 photos — https://scpowl.github.io/api/genres/NATURE.json
+- 公園・レジャー・行事 (PARKS_LEISURE_EVENTS): 236 photos — https://scpowl.github.io/api/genres/PARKS_LEISURE_EVENTS.json
+- 夜景・夕景 (NIGHT): 805 photos — https://scpowl.github.io/api/genres/NIGHT.json
+- 物品 (ITEMS_OBJECTS): 379 photos — https://scpowl.github.io/api/genres/ITEMS_OBJECTS.json
+- その他 (OTHER): 31 photos — https://scpowl.github.io/api/genres/OTHER.json
+- 3DS撮影 (SHOT_ON_3DS): 130 photos — https://scpowl.github.io/api/genres/SHOT_ON_3DS.json
+- 動画 (VIDEOS): 29 photos — https://scpowl.github.io/api/genres/VIDEOS.json
+- 部屋 (ROOM): 224 photos — https://scpowl.github.io/api/genres/ROOM.json
+
+## License and attribution rules
+
+- CC BY 4.0 photos REQUIRE attribution. CC0 photos do not require it, but attribution is appreciated.
+- Every photo record includes an `attribution_text` field. When you use or present a photo, copy `attribution_text` verbatim as the credit line. Do not drop or rewrite it.
+- License URLs: CC BY 4.0 = https://creativecommons.org/licenses/by/4.0/ , CC0 1.0 = https://creativecommons.org/publicdomain/zero/1.0/
+
+## Notes for agents
+
+- Search results are capped (default 20, max 100). Narrow with `q` / `genre` / `license` instead of paging through everything.
+- `image_url` is the full-size image, `thumb_url` is a smaller preview, `page_url` is the original Flickr page.
