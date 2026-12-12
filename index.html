@@ -2023,6 +2023,7 @@
         <p>過半数の動画は現在データの原本が失われているため、サムネイルのみダウンロード可能となっております。あらかじめご了承ください。</p>
         <p>※AIエージェント向けに、リモートMCPサーバーと検索API、llms.txtを用意しています。アクセス回数の上限はIPごとに1分あたり60回、1時間あたり600回です。以下のようなプロンプトをAIに送ってください:</p>
         <p>※MCPをご利用の際は、事前にこちらのサーバーURLをAIエージェントにご登録ください: <a href="https://jcca-archive-api.scpsyoukai.workers.dev/mcp">https://jcca-archive-api.scpsyoukai.workers.dev/mcp</a></p>
+        <p>検索API・MCPでは、キーワードの除外（-語／exclude）、作者（author）、撮影年（year_from／year_to）の絞り込みと、ランダム表示・撮影日順（sort）にも対応しています。</p>
         <div class="modal-license-copy-box">
           <textarea class="license-copy-preview" id="promptCopyPreview" rows="6" readonly style="overflow:hidden;">https://scpowl.github.io/llms.txt を読んで、このアーカイブから「部屋」の写真を5枚探してください。image_urlから画像をダウンロードして保存し、attribution_textをcredits.txtに記録してください</textarea>
           <button type="button" class="btn-copy-license" id="copyPromptBtn">プロンプトをコピーする</button>
