@@ -78,22 +78,76 @@ function withAttribution(p) {
   };
 }
 
-export function searchPhotos(photos, { q = "", genre = "", license = "", limit = DEFAULT_LIMIT, offset = 0 } = {}) {
-  const terms = [...new Set(
-    String(q || "").slice(0, 200).split(/\s+/).filter(Boolean).map((t) => t.toLowerCase()),
+function parseTerms(raw) {
+  return [...new Set(
+    String(raw || "").slice(0, 200).split(/\s+/).filter(Boolean).map((t) => t.toLowerCase()),
   )].slice(0, 8);
+}
+
+function parseYear(raw) {
+  const n = Number.parseInt(raw, 10);
+  return Number.isFinite(n) && n >= 1900 && n <= 2100 ? n : null;
+}
+
+// seed付き決定的シャッフル用ハッシュ（FNV-1a + xorshift）
+function seededRandom(seedText) {
+  let h = 0x811c9dc5;
+  for (const ch of String(seedText)) {
+    h ^= ch.codePointAt(0);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return () => {
+    h ^= h << 13; h >>>= 0;
+    h ^= h >> 17;
+    h ^= h << 5; h >>>= 0;
+    return h / 0x100000000;
+  };
+}
+
+export function searchPhotos(photos, {
+  q = "", exclude = "", genre = "", license = "", author = "",
+  year_from = "", year_to = "", sort = "", seed = "",
+  limit = DEFAULT_LIMIT, offset = 0,
+} = {}) {
+  const rawTerms = parseTerms(q);
+  const terms = rawTerms.filter((t) => !t.startsWith("-"));
+  const excludeTerms = [...new Set([
+    ...rawTerms.filter((t) => t.startsWith("-") && t.length > 1).map((t) => t.slice(1)),
+    ...parseTerms(exclude),
+  ])].slice(0, 8);
+  const yearFrom = parseYear(year_from);
+  const yearTo = parseYear(year_to);
+  const authorKey = String(author || "").trim().toLowerCase();
   const lim = clampLimit(limit);
   const matched = [];
   for (const p of photos) {
     if (genre && !(p.genres || []).includes(genre)) continue;
     if (license && p.license !== license) continue;
-    if (terms.length) {
+    if (authorKey && String(p.author || "").toLowerCase() !== authorKey) continue;
+    if (yearFrom !== null || yearTo !== null) {
+      const year = Number.parseInt(String(p.date_taken || "").slice(0, 4), 10);
+      if (!Number.isFinite(year)) continue;
+      if (yearFrom !== null && year < yearFrom) continue;
+      if (yearTo !== null && year > yearTo) continue;
+    }
+    if (terms.length || excludeTerms.length) {
       const haystack = [p.title || "", p.description || "", ...(p.tags || [])]
         .join("\n")
         .toLowerCase();
       if (!terms.every((t) => haystack.includes(t))) continue;
+      if (excludeTerms.some((t) => haystack.includes(t))) continue;
     }
     matched.push(p);
+  }
+  if (sort === "date_desc" || sort === "date_asc") {
+    const dir = sort === "date_desc" ? -1 : 1;
+    matched.sort((a, b) => dir * String(a.date_taken || "").localeCompare(String(b.date_taken || "")));
+  } else if (sort === "random") {
+    const rand = seededRandom(seed || String(Date.now()));
+    for (let i = matched.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [matched[i], matched[j]] = [matched[j], matched[i]];
+    }
   }
   const off = Math.max(0, Math.min(Number.parseInt(offset, 10) || 0, 10000));
   const page = matched.slice(off, off + lim).map(withAttribution);
@@ -133,6 +187,8 @@ function openApiSpec(origin) {
       title: { type: "string" },
       description: { type: "string" },
       tags: { type: "array", items: { type: "string" } },
+      author: { type: "string" },
+      date_taken: { type: ["string", "null"], format: "date" },
       genres: { type: "array", items: { type: "string" } },
       license: { type: "string", enum: ["CC_BY", "CC0"] },
       thumb_url: { type: "string", format: "uri" },
@@ -161,8 +217,15 @@ function openApiSpec(origin) {
           parameters: [
             { name: "q", in: "query", schema: { type: "string" }, description: "Keyword matched against title, description and tags. Space-separated terms are ANDed. Japanese works as-is." },
             { name: "genre", in: "query", schema: { type: "string" }, description: "Genre ID (see /api/genres)." },
+            { name: "exclude", in: "query", schema: { type: "string" }, description: "Space-separated terms to exclude (max 8). A -term inside q also excludes." },
             { name: "license", in: "query", schema: { type: "string", enum: ["CC_BY", "CC0"] } },
+            { name: "author", in: "query", schema: { type: "string" }, description: "Author display name, exact match (e.g. 苦労 猫)." },
+            { name: "year_from", in: "query", schema: { type: "integer" }, description: "Earliest year taken (inclusive)." },
+            { name: "year_to", in: "query", schema: { type: "integer" }, description: "Latest year taken (inclusive)." },
+            { name: "sort", in: "query", schema: { type: "string", enum: ["random", "date_desc", "date_asc"] }, description: "Result order. Default is archive order." },
+            { name: "seed", in: "query", schema: { type: "string" }, description: "Seed for sort=random; reuse it to keep pagination stable." },
             { name: "limit", in: "query", schema: { type: "integer", default: DEFAULT_LIMIT, minimum: 1, maximum: MAX_LIMIT } },
+            { name: "offset", in: "query", schema: { type: "integer", default: 0, minimum: 0 } },
           ],
           responses: {
             200: {
@@ -242,13 +305,19 @@ const MCP_TOOLS = [
     name: "search_photos",
     annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
     description:
-      "Search CC BY / CC0 photos of everyday Japan. Metadata is mostly Japanese, so use Japanese keywords (e.g. 階段, 駅, 商店街); English keywords usually match nothing. q matches title, description and tags (space-separated terms are ANDed, max 8 terms). Check valid genre IDs with list_genres first. Each result includes attribution_text — when presenting a photo with requires_attribution=true, always include attribution_text and page_url verbatim.",
+      "Search CC BY / CC0 photos of everyday Japan. Metadata is mostly Japanese, so use Japanese keywords (e.g. 階段, 駅, 商店街); English keywords usually match nothing. q matches title, description and tags (space-separated terms are ANDed, max 8 terms; prefix a term with - to exclude it, or use exclude). Filter by author (exact display name), year_from/year_to (year taken), genre and license. sort=random picks arbitrary photos (pass seed to keep pagination stable); sort=date_desc/date_asc orders by date taken. Check valid genre IDs with list_genres first. Each result includes attribution_text — when presenting a photo with requires_attribution=true, always include attribution_text and page_url verbatim.",
     inputSchema: {
       type: "object",
       properties: {
-        q: { type: "string", description: "Keyword(s)" },
+        q: { type: "string", description: "Keyword(s); -term excludes" },
+        exclude: { type: "string", description: "Space-separated terms to exclude (max 8)" },
         genre: { type: "string", description: "Genre ID from list_genres" },
         license: { type: "string", enum: ["CC_BY", "CC0"] },
+        author: { type: "string", description: "Author display name, exact match" },
+        year_from: { type: "integer", description: "Earliest year taken (inclusive)" },
+        year_to: { type: "integer", description: "Latest year taken (inclusive)" },
+        sort: { type: "string", enum: ["random", "date_desc", "date_asc"], description: "Result order; default archive order" },
+        seed: { type: "string", description: "Seed for sort=random; reuse for stable pagination" },
         limit: { type: "integer", minimum: 1, maximum: MAX_LIMIT, default: DEFAULT_LIMIT },
         offset: { type: "integer", minimum: 0, default: 0, description: "Pagination offset; use with has_more" },
       },
@@ -406,7 +475,7 @@ export async function handleRequest(request) {
           "Search CC BY / CC0 photos of everyday Japan. Copy each photo's attribution_text verbatim when using it.",
         site: SITE_URL,
         endpoints: {
-          search: "/api/search?q=&genre=&license=&limit=20",
+          search: "/api/search?q=&exclude=&genre=&license=&author=&year_from=&year_to=&sort=&seed=&limit=20&offset=0",
           genres: "/api/genres",
           photo: "/api/photos/{id}",
           openapi: "/openapi.json",
@@ -429,8 +498,14 @@ export async function handleRequest(request) {
       return jsonResponse(
         searchPhotos(index, {
           q: url.searchParams.get("q") || "",
+          exclude: url.searchParams.get("exclude") || "",
           genre: url.searchParams.get("genre") || "",
           license: url.searchParams.get("license") || "",
+          author: url.searchParams.get("author") || "",
+          year_from: url.searchParams.get("year_from") || "",
+          year_to: url.searchParams.get("year_to") || "",
+          sort: url.searchParams.get("sort") || "",
+          seed: url.searchParams.get("seed") || "",
           limit: url.searchParams.get("limit") || DEFAULT_LIMIT,
           offset: url.searchParams.get("offset") || 0,
         }),
